@@ -34,18 +34,32 @@ function getHiddenAppNames() {
     return []
 }
 
-function filterHiddenApps(apps) {
+function filterMenuApps(apps) {
     const hiddenAppNames = getHiddenAppNames()
+    const visibleApps = []
+    const byNameAndLink = new Map()
 
-    if (hiddenAppNames.length === 0) return apps || []
+    for (const app of apps || []) {
+        if (hiddenAppNames.includes(app.name)) continue
 
-    return (apps || [])
-        .filter(app => !hiddenAppNames.includes(app.name))
-        .map(app => {
-            const visibleApp = typeof app.toObject === 'function' ? app.toObject() : { ...app }
-            visibleApp.child = filterHiddenApps(visibleApp.child)
-            return visibleApp
-        })
+        // Only identical entries in this section are duplicates; labels and routes may vary by consumer.
+        const key = app.link && JSON.stringify([app.name, app.link])
+        const existingApp = key && byNameAndLink.get(key)
+        if (existingApp) {
+            existingApp.type = [...new Set([...(existingApp.type || []), ...(app.type || [])])]
+            existingApp.child.push(...(app.child || []))
+            continue
+        }
+
+        const visibleApp = typeof app.toObject === 'function' ? app.toObject() : { ...app }
+        // Children attached to Mongoose documents are not schema fields in toObject().
+        visibleApp.child = [...(app.child || [])]
+        visibleApps.push(visibleApp)
+        if (key) byNameAndLink.set(key, visibleApp)
+    }
+
+    for (const app of visibleApps) app.child = filterMenuApps(app.child)
+    return visibleApps
 }
 
 module.exports.renderWithApps = async function renderWithApps(req, res, next, view, data, id) {
@@ -64,7 +78,7 @@ module.exports.renderWithApps = async function renderWithApps(req, res, next, vi
             data.apps =  (typeof req.session !== 'undefined' && req.session.hasOwnProperty('apps') &&  req.session.apps.length > 0 && req.session.apps[0].hasOwnProperty('child')) ? req.session.apps : await apps.getApplications(req.user)
         }
 
-        data.apps = filterHiddenApps(data.apps)
+        data.apps = filterMenuApps(data.apps)
 
         req.session.apps = data.apps
 

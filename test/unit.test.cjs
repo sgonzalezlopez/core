@@ -92,3 +92,86 @@ test('bootstrap leaves an existing database untouched without reading new creden
 
 test('principal core: password service preserves newPassword and newPasswordVerify aliases',async()=>{const f=fixture();const user=new f.Users({_id:id,username:'u',email:'u@e.test',roles:['user']});await user.setPassword('old');let saved=0;user.save=async()=>{saved++};f.Users.findById=async()=>user;const change=f.load('security/passwords.js').change;await change(user,id,{newPassword:'new',newPasswordVerify:'new',oldPassword:'old'});assert.equal(saved,1);assert.equal(user.validPassword('new'),true);await assert.rejects(change(user,id,{newPassword:'other',newPasswordVerify:'mismatch',oldPassword:'new'}),{status:400})});
 test('principal core: middleware retains req.newPassword and validates alias confirmation',async()=>{const f=fixture();const middleware=f.load('middlewares/verifySignUp.js');let calls=0;const req={body:{newPassword:'new',newPasswordVerify:'new'}};await middleware.validateNewPassword(req,response(),()=>calls++);assert.equal(req.newPassword,'new');assert.equal(req.error,undefined);assert.equal(calls,1);const bad={body:{newPassword:'new',newPasswordVerify:'wrong'}};await middleware.validateNewPassword(bad,response(),()=>calls++);assert.equal(bad.error.status,400);assert.equal(calls,2)});
+
+
+for (const cached of [false, true]) test('management renders one race tile and sidebar entry from ' + (cached ? 'a cached session' : 'database applications'), async () => {
+    const f = fixture();
+    const App = f.load('models/app.model.js');
+    const management = new App({name: 'Management', link: '/management/', type: ['side', 'main']});
+    const first = new App({name: 'Tests', link: '/management/tests-list', icon: 'fa-flag', type: ['side'], parent: management._id});
+    const duplicate = new App({name: 'Tests', link: first.link, icon: 'fa-flag', type: ['side', 'main'], parent: management._id});
+    management.child = [first, duplicate, new App({name: 'Tracks', link: '/management/track-list', type: ['side'], parent: management._id})];
+    const tree = [management];
+    const session = cached ? {apps: tree.map(app => ({...app.toObject(), child: app.child.map(child => child.toObject())}))} : {};
+    let reads = 0;
+    const actions = loader({
+        [path.join(root, 'controllers/app.controller.js')]: {getApplications: async () => { reads++; return tree; }},
+        [path.join(root, 'middlewares/authentication.js')]: {},
+        [path.join(root, 'middlewares/authorization.js')]: {getPermissionsForEntity: async () => []},
+        [path.join(root, 'config/config.js')]: f.config,
+        [path.join(root, 'i18n/i18n.config.js')]: {__: value => value}
+    })('views-routes/actions.js');
+    const previousModelsPath = global.__modelsPath;
+    global.__modelsPath = [];
+    try {
+        let rendered;
+        const req = {user: {roles: ['user']}, session};
+        const res = {render: (view, data) => { rendered = data; }};
+        await actions.renderWithApps(req, res, assert.ifError, 'subindex', {parentApp: '/management/'});
+        assert.equal(reads, cached ? 0 : 1);
+        assert.equal(rendered.apps[0].child.length, 2);
+        assert.equal(String(rendered.apps[0].child[0]._id), String(first._id));
+        assert.deepEqual(rendered.apps[0].child[0].type, ['side', 'main']);
+        assert.equal(management.child.length, 3);
+        const ejs = require('ejs');
+        for (const template of ['subindex.ejs', 'partials/sidebar.ejs']) {
+            const html = ejs.render(require('node:fs').readFileSync(path.join(root, 'views', template), 'utf8'), {...rendered, __: value => value});
+            assert.equal((html.match(/href="\/management\/tests-list"/g) || []).length, 1, template);
+            assert.equal((html.match(/href="\/management\/track-list"/g) || []).length, 1, template);
+        }
+        assert.strictEqual(session.apps, rendered.apps);
+        await actions.renderWithApps(req, res, assert.ifError, 'subindex', {parentApp: '/management/'});
+        assert.equal(reads, cached ? 0 : 1);
+        assert.equal(rendered.apps[0].child.length, 2);
+    } finally {
+        if (previousModelsPath === undefined) delete global.__modelsPath;
+        else global.__modelsPath = previousModelsPath;
+    }
+});
+
+
+test('menu deduplication preserves consumer-specific sections, names, routes and hidden-app settings', async () => {
+    const config = configuration();
+    config.values.HIDDEN_APPS = 'Hidden';
+    const item = (name, link, child = []) => ({name, link, type: ['side'], child});
+    const sharedRoute = '/tools/list';
+    const tree = [
+        item('Section A', '/a/', [item('List', sharedRoute), item('Other label', sharedRoute), item('List', '/tools/other'), item('Hidden', '/hidden')]),
+        item('Section A', '/a/', [item('List', sharedRoute), item('Extra', '/extra')]),
+        item('Section B', '/b/', [item('List', sharedRoute)]),
+        item('No link', null), item('No link', null)
+    ];
+    const actions = loader({
+        [path.join(root, 'controllers/app.controller.js')]: {getApplications: async () => tree},
+        [path.join(root, 'middlewares/authentication.js')]: {},
+        [path.join(root, 'middlewares/authorization.js')]: {getPermissionsForEntity: async () => []},
+        [path.join(root, 'config/config.js')]: config,
+        [path.join(root, 'i18n/i18n.config.js')]: {__: value => value}
+    })('views-routes/actions.js');
+    const previousModelsPath = global.__modelsPath;
+    global.__modelsPath = [];
+    try {
+        let rendered;
+        await actions.renderWithApps({session: {}}, {render: (view, data) => { rendered = data; }}, assert.ifError, 'subindex', {});
+        assert.deepEqual(rendered.apps.map(app => app.name), ['Section A', 'Section B', 'No link', 'No link']);
+        assert.deepEqual(rendered.apps[0].child.map(app => [app.name, app.link]), [
+            ['List', sharedRoute], ['Other label', sharedRoute], ['List', '/tools/other'], ['Extra', '/extra']
+        ]);
+        assert.equal(rendered.apps[1].child[0].link, sharedRoute);
+        assert.equal(tree[0].child.length, 4);
+        assert.equal(tree.length, 5);
+    } finally {
+        if (previousModelsPath === undefined) delete global.__modelsPath;
+        else global.__modelsPath = previousModelsPath;
+    }
+});
