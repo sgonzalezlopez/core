@@ -7,7 +7,7 @@ const {fixture, root} = require('./helpers.cjs');
 test('service authentication runs before user JWT and cookie CSRF checks', async t => {
     const noop = (_req, _res, next) => next();
     const passport = {serializeUser() {}, deserializeUser() {}, initialize: () => noop, session: () => noop};
-    const f = fixture({'connect-mongo': {create() { throw new Error('Unexpected database session store'); }}, passport, [path.join(root, 'passport.js')]: {}});
+    const f = fixture({'connect-mongo': {MongoStore: {create() { throw new Error('Unexpected database session store'); }}}, passport, [path.join(root, 'passport.js')]: {}});
     const core = f.load('app.js');
     const app = await core.setup({configureServiceRoutes(app) {
         app.post('/api/v1/search', (req, res) => {

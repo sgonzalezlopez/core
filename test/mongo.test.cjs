@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 const {test,before,after}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -30,8 +30,8 @@ before(async()=>{
         let ready=false;for(let i=0;i<100;i++){if(spawnError)throw spawnError;ready=await new Promise(resolve=>{const socket=net.connect(mongoPort,'127.0.0.1');socket.once('connect',()=>{socket.destroy();resolve(true)});socket.once('error',()=>resolve(false));});if(ready)break;await new Promise(resolve=>setTimeout(resolve,100));}
         if(!ready)throw new Error('Temporary MongoDB did not start');uri='mongodb://127.0.0.1:'+mongoPort;
     }
-    const mongoStore=require('connect-mongo');
-    f=fixture({passport:new (require('passport').Passport)(),'connect-mongo':{create(options){store=mongoStore.create(options);return store;}}});
+    const mongoStore=require('connect-mongo').MongoStore;
+    f=fixture({passport:new (require('passport').Passport)(),'connect-mongo':{MongoStore:{create(options){store=mongoStore.create(options);return store;}}}});
     f.mongoose.set('strictQuery', true);
     await f.mongoose.connect(uri,{dbName,serverSelectionTimeoutMS:5000});
     // MongoStore accepts dbName separately; configure URI pointing to our unique database.
@@ -114,7 +114,7 @@ test('HTTP + MongoDB: logout GET does not mutate session; POST requires CSRF',as
 test('HTTP + MongoDB: query-token login requires a CSRF-protected confirmation',async()=>{const account=await user();const token=f.load('middlewares/auth.jwt.js').generateToken(account);const a=agent();await a.csrf();const confirmation=await a.request('/?token='+token+'&url=/private/profile');assert.equal(confirmation.status,200);assert.match(await confirmation.text(),/action="\/token-login"/);assert.equal((await a.request('/api/user')).status,401);const result=await a.post('/token-login',{token,url:'/private/profile'});assert.equal(result.status,302);assert.equal(result.headers.get('location'),'/private/profile');assert.equal((await a.request('/api/user')).status,403)});
 test('HTTP + MongoDB: timetrack custom deserializer still receives an id and enriches coach/skater',async()=>{
     const account=await user(['coach','skater']);const a=await agent().login(account);let customStore,customServer;
-    const mongoStore=require('connect-mongo');const other=fixture({passport:new (require('passport').Passport)(),'connect-mongo':{create(options){customStore=mongoStore.create(options);return customStore;}}});
+    const mongoStore=require('connect-mongo').MongoStore;const other=fixture({passport:new (require('passport').Passport)(),'connect-mongo':{MongoStore:{create(options){customStore=mongoStore.create(options);return customStore;}}}});
     other.config.config.db.CONFIGS.MONGODB_URI=f.config.config.db.CONFIGS.MONGODB_URI;
     try{
         const app=await other.load('app.js').setup({deserializeUser(id,done){assert.equal(typeof id,'string');return f.Users.findById(id).then(user=>{user.clubs=['club1'];user.skater='skater1';done(null,user)})}});
@@ -124,7 +124,7 @@ test('HTTP + MongoDB: timetrack custom deserializer still receives an id and enr
     }finally{if(customServer)await new Promise(resolve=>customServer.close(resolve));if(customStore){await customStore.collectionP;await customStore.close();}}
 });
 test('HTTP + MongoDB: production cookie is Secure behind a trusted HTTPS proxy',async()=>{
-    let secureStore,secureServer;const mongoStore=require('connect-mongo');const other=fixture({passport:new (require('passport').Passport)(),'connect-mongo':{create(options){secureStore=mongoStore.create(options);return secureStore;}}});other.config.config.app.ENV='production';other.config.config.db.CONFIGS.MONGODB_URI=f.config.config.db.CONFIGS.MONGODB_URI;
+    let secureStore,secureServer;const mongoStore=require('connect-mongo').MongoStore;const other=fixture({passport:new (require('passport').Passport)(),'connect-mongo':{MongoStore:{create(options){secureStore=mongoStore.create(options);return secureStore;}}}});other.config.config.app.ENV='production';other.config.config.db.CONFIGS.MONGODB_URI=f.config.config.db.CONFIGS.MONGODB_URI;
     try{const app=await other.load('app.js').setup();secureServer=app.listen(0,'127.0.0.1');await new Promise(resolve=>secureServer.once('listening',resolve));const url='http://127.0.0.1:'+secureServer.address().port+'/api/csrf';const res=await fetch(url,{headers:{'X-Forwarded-Proto':'https'}});assert.equal(res.status,200);assert.match(res.headers.get('set-cookie'),/; Secure/);assert.match(res.headers.get('set-cookie'),/HttpOnly/);assert.match(res.headers.get('set-cookie'),/SameSite=Lax/);const plain=await fetch(url,{redirect:'manual'});assert.equal(plain.status,302);assert.match(plain.headers.get('location'),/^https:/);}finally{if(secureServer)await new Promise(resolve=>secureServer.close(resolve));if(secureStore){await secureStore.collectionP;await secureStore.close();}}
 });
 
