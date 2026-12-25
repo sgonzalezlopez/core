@@ -21,6 +21,22 @@ test('roles reject arbitrary structures and preserve explicit administrative rol
 test('search accepts existing form fields and preserves false',()=>{const body={username:'user',email:'one@example.test',roles:['coach','skater'],active:'false'};const result=validation.userFilters(body);assert.equal(result.active,false);assert.deepEqual(result.roles,{$in:['coach','skater']});assert.equal(body.active,'false');assert.deepEqual(validation.userFilters({active:false}),{active:false});});
 for(const input of [{$where:'true'},{$or:[{}]},{username:{$ne:null}},{roles:{$in:['admin']}},{active:{$ne:false}},{salt:'secret'},{hash:'hash'},{actionTokenHash:'x'},{'roles.0':'admin'},JSON.parse('{"__proto__":{"polluted":true}}')])test('search rejects injection '+JSON.stringify(input),()=>assert.throws(()=>validation.userFilters(input)));
 test('redirects remain local',()=>{for(const value of ['https://evil.test','//evil.test','/\\evil.test','/\r\nLocation: bad'])assert.equal(validation.safeRedirect(value),'/');assert.equal(validation.safeRedirect('/private/profile?tab=1'),'/private/profile?tab=1')});
+test('self registration requires a strong password',()=>{
+    assert.equal(validation.registrationPassword('ValidPass123!'),'ValidPass123!');
+    for (const value of ['Short1!', 'alllowercase123!', 'ALLUPPERCASE123!', 'NoNumberHere!', 'NoSpecial12345']) assert.throws(()=>validation.registrationPassword(value),{status:400});
+});
+test('web registration waits for administrator activation',async()=>{
+    const f=fixture();let saved;
+    f.Users.prototype.save=async function(){saved=this};
+    const res=response();
+    await f.load('controllers/auth.controller.js').register({body:{username:'newuser',email:'new@example.test',password:'ValidPass123!',passwordVerify:'ValidPass123!'},protocol:'http',get:()=> 'localhost'},res,assert.ifError);
+    assert.equal(saved.active,false);
+    assert.deepEqual([...saved.roles],['user']);
+    assert.equal(saved.validPassword('ValidPass123!'),true);
+    assert.equal(res.redirected,'/login?registerSucceed');
+    assert.equal(f.mail.length,1);
+    assert.equal(f.mail[0].to,'admin@example.test');
+});
 test('password changes enforce identity, old password and confirmation, with admin override',async()=>{
     const f=fixture();const user=new f.Users({_id:id,username:'one',email:'one@example.test',roles:['user']});await user.setPassword('old');let saved=0;user.save=async()=>{saved++};f.Users.findById=async()=>user;const service=f.load('security/passwords.js');
     await assert.rejects(service.change(null,id,{password:'new'}),{status:401});

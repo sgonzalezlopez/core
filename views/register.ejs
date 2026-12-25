@@ -35,7 +35,7 @@
 						<span class="db"><img src="/assets/images/logo.png" alt="logo" /></span>
 					</div>
 					<!-- Form -->
-					<form id="signinFrm" class="form-horizontal mt-3" method="post" action="<%= !twoSteps ? '/register' : '/signup'%>">
+					<form id="signinFrm" class="form-horizontal mt-3" method="post" action="/register">
 						<div class="row pb-4">
 							<div class="col-12">
 								<div class="input-group mb-3">
@@ -50,7 +50,7 @@
 									</div>
 									<input type="text" class="form-control form-control-lg" name="email" placeholder="<%= __('EMAIL') %>" aria-label="Username" aria-describedby="basic-addon1" required value="<%=locals.email ? email : ''%>"/>
 								</div>
-								<% if (!twoSteps) { %>
+								<p><%= __('Password must have at least 12 characters, including lowercase, uppercase, a number and a special character') %></p>
 								<div class="input-group mb-3">
 									<div class="input-group-prepend">
 										<span class="input-group-text bg-warning text-white h-100" id="basic-addon2"><i class="mdi mdi-lock fs-4"></i></span>
@@ -63,7 +63,6 @@
 									</div>
 									<input type="password" class="form-control form-control-lg" name="passwordVerify" placeholder="<%= __('PASSWORD VERIFY') %>" aria-label="Password" aria-describedby="basic-addon1" required />
 								</div>
-								<% } %>
 							</div>
 						</div>
 						<div class="row border-top border-secondary">

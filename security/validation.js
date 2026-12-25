@@ -17,6 +17,11 @@ function roles(value) {
     return [...new Set(values)];
 }
 function password(value) { if (typeof value !== 'string' || !value.length || Buffer.byteLength(value) > 1024) throw invalid('Invalid password'); return value; }
+function registrationPassword(value) {
+    password(value);
+    if (value.length < 12 || !/[a-z]/.test(value) || !/[A-Z]/.test(value) || !/[0-9]/.test(value) || !/[^A-Za-z0-9]/.test(value)) throw invalid('Password must have at least 12 characters, including lowercase, uppercase, a number and a special character');
+    return value;
+}
 function userFilters(body) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalid('Invalid filters');
     const allowed = new Set(['id', '_id', 'username', 'email', 'roles', 'active', 'lastLogin', 'createdAt', 'updatedAt']);
@@ -41,5 +46,5 @@ function safeRedirect(value) {
 function passwordBody(body = {}) {
     return {...body, password: body.newPassword !== undefined ? body.newPassword : body.password, passwordVerify: body.newPasswordVerify !== undefined ? body.newPasswordVerify : body.passwordVerify};
 }
-module.exports = {passwordBody, invalid, text, email, id, boolean, roles, password, userFilters, safeRedirect};
+module.exports = {passwordBody, invalid, text, email, id, boolean, roles, password, registrationPassword, userFilters, safeRedirect};
 

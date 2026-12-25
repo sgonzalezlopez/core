@@ -33,16 +33,13 @@ async function login(req, user, res, next) {
     });
 }
 exports.register = async (req, res, next) => {
-    const twoSteps = config.getFeature('TWO_STEPS_REGISTRY');
     try {
-        if (req.error) return res.status(400).render('register', {layout: false, twoSteps, username: req.body.username, email: req.body.email, error: req.error});
-        const user = newAccount(req.body, !twoSteps);
-        if (!twoSteps) await user.setPassword(validation.password(passwordInput(req).password));
+        if (req.error) return res.status(400).render('register', {layout: false, username: req.body.username, email: req.body.email, error: req.error});
+        const user = newAccount(req.body, false);
+        await user.setPassword(validation.registrationPassword(passwordInput(req).password));
         await user.save();
-        const destination = twoSteps ? await link(user, 'registration', req) : baseUrl(req) + '/login';
-        await Email.sendTemplatedEmail(twoSteps ? 'registration-twosteps' : 'registration-completed', recipient(user), {user, link: destination});
         await notifyAdmin(user);
-        res.redirect('/login?' + (twoSteps ? 'registerPending' : 'registerSucceed'));
+        res.redirect('/login?registerSucceed');
     } catch (err) { fail(err, req, res, next); }
 };
 exports.completeRegistration = async (req, res, next) => {

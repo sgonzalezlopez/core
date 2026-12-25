@@ -128,6 +128,8 @@
   "ONLY_ADMIN_REGISTRATION": "Solicita el registro al administrador del sitio.",
   "Password": "Contraseña",
   "Password does not match complexity": "La constraseña no cumple los criterios de complejidad.",
+  "Password must have at least 12 characters, including lowercase, uppercase, a number and a special character": "La contraseña debe tener al menos 12 caracteres, con minúsculas, mayúsculas, un número y un carácter especial.",
+  "Registration received. Contact the administrator to activate your account.": "Registro recibido. Avisa al administrador para que active tu cuenta.",
   "Passwords don't match": "Las constraseñas no coindicen.",
   "RECOVER_SEND_MESSAGE": "RECOVER_SEND_MESSAGE",
   "REGISTRY_COMPLETED": "Registro completado",

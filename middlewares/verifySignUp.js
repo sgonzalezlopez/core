@@ -28,3 +28,9 @@ exports.validateNewPassword = async (req, res, next) => {
         return next();
     } catch (err) { reject(req, err); return next(); }
 };
+exports.validateRegistrationPassword = (req, res, next) => {
+    if (req.error) return next();
+    try { validation.registrationPassword(req.newPassword); }
+    catch (err) { reject(req, err); }
+    return next();
+};

@@ -37,18 +37,17 @@ function getPrivateFallbackPath(req, page, id) {
 
 router.get('/login', function (req, res) {
   var data =  { layout: false, selfRegister: getFeature('SELF_REGISTER') }
-  if (req.query.registerSucceed != null) data.message = res.__('Registration complete. You can now access.')
+  if (req.query.registerSucceed != null) data.message = res.__('Registration received. Contact the administrator to activate your account.')
   if (req.query.registerPending != null) data.message = res.__('Email sent to complete the registration process.')
   if (req.query.errorNotUser != null) data.message = res.__('Invalid link.')
   res.render('login', data);
 });
 
-router.post('/signup', validateConfig.checkFeature('SELF_REGISTER'), validateConfig.checkFeature('TWO_STEPS_REGISTRY'), verifySignUp.checkInputData, verifySignUp.checkDuplicateUsernameOrEmail, controller.register);
-router.post('/register', validateConfig.checkFeature('SELF_REGISTER'), verifySignUp.checkInputData, verifySignUp.checkDuplicateUsernameOrEmail, verifySignUp.validateNewPassword, controller.register);
+router.post('/signup', validateConfig.checkFeature('SELF_REGISTER'), verifySignUp.checkInputData, verifySignUp.checkDuplicateUsernameOrEmail, verifySignUp.validateNewPassword, verifySignUp.validateRegistrationPassword, controller.register);
+router.post('/register', validateConfig.checkFeature('SELF_REGISTER'), verifySignUp.checkInputData, verifySignUp.checkDuplicateUsernameOrEmail, verifySignUp.validateNewPassword, verifySignUp.validateRegistrationPassword, controller.register);
 
-router.get('/register', async function (req, res) {
-  const twoSteps = getFeature('TWO_STEPS_REGISTRY')
-  res.render('register', { layout: false, twoSteps: twoSteps });
+router.get('/register', validateConfig.checkFeature('SELF_REGISTER'), async function (req, res) {
+  res.render('register', { layout: false });
 });
 
 router.get('/complete-registry/:token', async function (req, res, next) {

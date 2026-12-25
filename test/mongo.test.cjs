@@ -65,16 +65,13 @@ test('MongoDB: expiry, reissue, purpose and legacy salt are enforced',async()=>{
     const third=await tokens.issue(account,'reset');await f.Users.collection.updateOne({_id:account._id},{$set:{active:false}});assert.equal(await tokens.consume(third,'new'),null);
     await assert.rejects(tokens.issue(account,'registration').then(async raw=>{await f.Users.collection.updateOne({_id:account._id},{$set:{active:true}});assert.equal(await tokens.consume(raw,'new'),null);throw new Error('checked');}),/checked/);
 });
-test('HTTP + MongoDB: web registration sends opaque link, keeps URL, activates through existing form',async()=>{
-    const a=agent();await a.csrf();const email=crypto.randomBytes(6).toString('hex')+'@example.test';const res=await a.post('/signup',{username:'new'+crypto.randomBytes(4).toString('hex'),email,roles:['admin']});assert.equal(res.status,302);
-    const message=f.mail.findLast(item=>item.template==='registration-twosteps'&&item.to===email);assert.ok(message);const token=message.data.link.split('/').pop();assert.match(token,/^[a-f0-9]{64}$/);
-    const account=await f.Users.findOne({email});assert.deepEqual([...account.roles],['user']);assert.equal(account.active,false);
-    const page=await a.request('/complete-registry/'+token);assert.equal(page.status,200);assert.equal(page.headers.get('referrer-policy'),'no-referrer');const html=await page.text();assert.match(html,/name="_csrf"/);
-    const complete=await a.post('/complete-registry/'+token,{password:'new',passwordVerify:'new'});assert.equal(complete.status,302);assert.equal(complete.headers.get('location'),'/');const updated=await f.Users.findOne({email});assert.equal(updated.active,true);assert.equal(updated.validPassword('new'),true);
-    assert.equal((await a.request('/complete-registry/'+token)).headers.get('location'),'/login?errorNotUser');
+test('HTTP + MongoDB: legacy signup route also requires approval',async()=>{
+    const a=agent();await a.csrf();const email=crypto.randomBytes(6).toString('hex')+'@example.test';const res=await a.post('/signup',{username:'new'+crypto.randomBytes(4).toString('hex'),email,password:'ValidPass123!',passwordVerify:'ValidPass123!',roles:['admin']});assert.equal(res.status,302);
+    const account=await f.Users.findOne({email});assert.deepEqual([...account.roles],['user']);assert.equal(account.active,false);assert.equal(account.validPassword('ValidPass123!'),true);
+    assert.ok(f.mail.findLast(item=>item.template==='new-registration'&&item.to==='admin@example.test'));
 });
-test('HTTP + MongoDB: direct web registration works without TWO_STEPS_REGISTRY',async()=>{
-    f.config.features.TWO_STEPS_REGISTRY=false;try{const a=agent();await a.csrf();const email=crypto.randomBytes(6).toString('hex')+'@example.test';const res=await a.post('/register',{username:'direct'+crypto.randomBytes(4).toString('hex'),email,password:'new',passwordVerify:'new'});assert.equal(res.status,302);assert.equal(res.headers.get('location'),'/login?registerSucceed');const account=await f.Users.findOne({email});assert.equal(account.active,true);assert.equal(account.validPassword('new'),true);}finally{f.config.features.TWO_STEPS_REGISTRY=true;}
+test('HTTP + MongoDB: direct web registration awaits administrator activation',async()=>{
+    f.config.features.TWO_STEPS_REGISTRY=false;try{const a=agent();await a.csrf();const email=crypto.randomBytes(6).toString('hex')+'@example.test';const res=await a.post('/register',{username:'direct'+crypto.randomBytes(4).toString('hex'),email,password:'ValidPass123!',passwordVerify:'ValidPass123!'});assert.equal(res.status,302);assert.equal(res.headers.get('location'),'/login?registerSucceed');const account=await f.Users.findOne({email});assert.equal(account.active,false);assert.equal(account.validPassword('ValidPass123!'),true);assert.equal((await a.post('/login',{username:account.username,password:'ValidPass123!'})).status,401);}finally{f.config.features.TWO_STEPS_REGISTRY=true;}
 });
 test('HTTP + MongoDB: API signup retains approval, ignores admin roles and honors SELF_REGISTER',async()=>{
     const a=agent();const email=crypto.randomBytes(6).toString('hex')+'@example.test';const res=await a.post('/api/auth/signup',{username:'api'+crypto.randomBytes(4).toString('hex'),email,password:'new',roles:['admin']});assert.equal(res.status,200);const account=await f.Users.findOne({email});assert.equal(account.active,false);assert.deepEqual([...account.roles],['user']);
