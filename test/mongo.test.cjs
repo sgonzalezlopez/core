@@ -102,6 +102,17 @@ test('HTTP + MongoDB: reset is still admin-only; new reset invalidates old sessi
     assert.equal((await oldSession.request('/api/user')).status,401);
     const bearer=await fetch(base+'/api/user',{headers:{Authorization:'Bearer '+raw}});assert.equal(bearer.status,401);
 });
+test('HTTP + MongoDB: anonymous recovery emails active accounts without revealing account existence',async()=>{
+    const account=await user();const a=agent();assert.equal((await a.post('/api/auth/recover',{email:account.email},{Origin:base})).status,403);await a.csrf();
+    assert.equal((await a.post('/api/auth/recover',{email:account.email})).status,200);
+    assert.equal(f.mail.findLast(item=>item.template==='password-reset')?.to,account.email);
+    const count=f.mail.length;
+    assert.equal((await a.post('/api/auth/recover',{email:'missing@example.test'})).status,200);
+    assert.equal(f.mail.length,count);
+    await f.Users.updateOne({_id:account._id},{$set:{active:false}});
+    assert.equal((await a.post('/api/auth/recover',{email:account.email})).status,200);
+    assert.equal(f.mail.length,count);
+});
 test('HTTP + MongoDB: current admin role state overrides stale JWT admin claim',async()=>{const account=await user(['admin']);const token=f.load('middlewares/auth.jwt.js').generateToken(account);await f.Users.updateOne({_id:account._id},{$set:{roles:['user']}});assert.equal((await fetch(base+'/api/user',{headers:{Authorization:'Bearer '+token}})).status,403)});
 test('MongoDB: changing password invalidates outstanding account tokens',async()=>{const account=await user();const tokens=f.load('security/account-tokens.js');const token=await tokens.issue(account,'reset');await f.load('security/passwords.js').change(account,account.id,{password:'new',oldPassword:'old'});assert.equal(await tokens.consume(token,'other'),null)});
 test('HTTP + MongoDB: session-bound CSRF rejects cookie mutation and forged token bypass',async()=>{const account=await user(['admin']);const a=await agent().login(account);assert.equal((await a.request('/api/user/find',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).status,403);assert.equal((await a.post('/api/user/find',{}, {'X-Access-Token':'forged'})).status,401)});

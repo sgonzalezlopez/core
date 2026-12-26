@@ -86,12 +86,13 @@
 								<div class="text-center">
 									<span class="text-white"><%= __('Recover Message') %></span>
 								</div>
+								<div id="recover-status" class="text-white text-center" role="status" aria-live="polite"></div>
 								<!-- email -->
 								<div class="input-group mb-3">
 									<div class="input-group-prepend">
 										<span class="input-group-text bg-danger text-white h-100" id="basic-addon1"><i class="mdi mdi-email fs-4"></i></span>
 									</div>
-									<input id="recover-email" type="text" class="form-control form-control-lg" placeholder="<%= __('Email Address') %>" aria-label="email" aria-describedby="basic-addon1" />
+									<input id="recover-email" type="email" class="form-control form-control-lg" placeholder="<%= __('Email Address') %>" aria-label="email" aria-describedby="basic-addon1" required />
 								</div>
 								<!-- pwd -->
 								<div class="row mt-3 pt-3 border-top border-secondary">
@@ -121,19 +122,20 @@
 		$("#recoverform").hide();
 
 		$('.recover-pass').on('click', function() {
+			if (!$('#recover-email')[0].reportValidity()) return;
+			$('#recover-status').text('');
 			$.ajax({
 				method: "POST",
-				url: '/api/auth/reset',
+				url: '/api/auth/recover',
 				data: {
 					email: $('#recover-email').val()
 				},
 				dataType: 'json',
 				success: function(data) {
-					toastr.success('<%= __("RECOVER_SEND_MESSAGE") %>', core.options.appName)
+					$('#recover-status').text(data.message);
 				},
 				error: function(error) {
-					console.error(error);
-					toastr.error(error, core.options.appName)
+					$('#recover-status').text('<%= __("ERROR_FOUND") %>');
 				},
 			})
 		})

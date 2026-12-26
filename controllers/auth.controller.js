@@ -66,7 +66,7 @@ exports.register2 = async (req, res, next) => {
 exports.resetPass = async (req, res, next) => {
     try {
         const user = await Users.findOne({email: validation.email(req.body.email), active: true});
-        if (user) await Email.sendTemplatedEmail('password-reset', recipient(user), {user, link: await link(user, 'reset', req)});
+        if (user) await Email.sendTemplatedEmail('password-reset', user.email, {user, link: await link(user, 'reset', req)});
         res.send({message: res.__('Email sent with link to reset password')});
     } catch (err) { fail(err, req, res, next); }
 };
