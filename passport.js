@@ -2,12 +2,13 @@
 const passport = require('passport');
 const LocalStrategy = require('passport-local').Strategy;
 const User = require('./models/user.model');
+const loginIdentity = require('./security/login-identity');
 const i18n = require('./i18n/i18n.config');
 const {config} = require('./config/config');
 const {Strategy: JWTStrategy, ExtractJwt} = require('passport-jwt');
 passport.use(new LocalStrategy({usernameField: 'username', passwordField: 'password'}, (username, password, cb) => {
     if (typeof username !== 'string' || typeof password !== 'string') return cb(null, false);
-    return User.findOne({username, active: true}).then(async user => {
+    return User.findOne(loginIdentity(username)).then(async user => {
         if (!user || !user.validPassword(password)) return cb(null, false, {message: i18n.__('Invalid user credentials')});
         user.lastLogin = new Date();
         await user.save();

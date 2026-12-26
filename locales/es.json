@@ -151,6 +151,7 @@
   "USER_PROFILE": "Perfil de usuario",
   "User/password incorrect": "Usuario y/o contraseña incorrectos",
   "Username": "Usuario",
+  "Username or email": "Usuario o correo electrónico",
   "^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#\\$%\\^&\\*])(?=.{8,})": "La constraseña debe incluir:\n - Al menos 8 carateres\n - Al menos una letra minúscula y una mayúscula\n - Al menos un número\n - Un símbolo entre !@#$%^&*",
   "app-list": "Listado de aplicaciones",
   "apps": "Aplicaciones",

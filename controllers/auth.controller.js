@@ -102,7 +102,7 @@ exports.signin = async (req, res, next) => {
     try {
         const username = validation.text(req.body.username, 'username', 128);
         const password = validation.password(passwordInput(req).password);
-        const user = await Users.findOne({username, active: true});
+        const user = await Users.findOne(require('../security/login-identity')(username));
         if (!user || !user.validPassword(password)) return res.status(401).send({accessToken: null, message: res.__('ERR002')});
         user.lastLogin = new Date();
         await user.save();
